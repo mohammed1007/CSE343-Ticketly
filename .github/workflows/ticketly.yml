@@ -17,5 +17,15 @@ jobs:
             curl -fsS --retry 20 --retry-delay 2 --retry-all-errors "http://localhost:$port/api/events"
           done
           node tests/integration.mjs
+      - name: Start local AI and install browser for end-to-end checks
+        run: |
+          docker compose up -d llm
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install chromium
+      - name: Scan a real ticket through a simulated camera
+        run: node tests/bonus.mjs camera
+      - name: Summarize real event comments with Qwen
+        if: always()
+        run: node tests/bonus.mjs summary
       - if: failure()
-        run: docker compose logs api attendee organizer mongo
+        run: docker compose logs llm api attendee organizer mongo
