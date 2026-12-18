@@ -135,7 +135,7 @@ public static class EventEndpoints
     {
         if (string.IsNullOrWhiteSpace(r.Title) || string.IsNullOrWhiteSpace(r.Venue) || string.IsNullOrWhiteSpace(r.Category))
             return "Title, category and venue are required";
-        if (r.Date.ToUniversalTime() <= DateTime.UtcNow) return Err("Choose a future date");
+        if (r.Date.ToUniversalTime() <= DateTime.UtcNow) return "Choose a future date";
         if (r.TicketTypes is null || r.TicketTypes.Count == 0) return "Add at least one ticket type";
         if (r.TicketTypes.Any(t => t is null || string.IsNullOrWhiteSpace(t.Name) || t.Price < 0 || t.Quantity < 1))
             return "Every ticket type needs a name, a price of 0 or more and a quantity of at least 1";
