@@ -1,0 +1,22 @@
+{
+  "name": "Ticketly demo",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "forwardPorts": [
+    3000,
+    3001
+  ],
+  "portsAttributes": {
+    "3000": {
+      "label": "Attendee",
+      "onAutoForward": "silent"
+    },
+    "3001": {
+      "label": "Organizer",
+      "onAutoForward": "silent"
+    },
+    "5080": {
+      "onAutoForward": "ignore"
+    }
+  },
+  "postStartCommand": "bash scripts/demo.sh"
+}
