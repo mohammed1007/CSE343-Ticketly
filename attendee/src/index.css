@@ -1,0 +1,6 @@
+/* The only custom styles. Everything else comes from Pico CSS's defaults. */
+.narrow { max-width: 30rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: var(--pico-spacing); }
+.cards article { margin: 0; }
+.cover { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--pico-border-radius); }
+.error { color: var(--pico-del-color); }

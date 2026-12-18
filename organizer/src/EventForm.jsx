@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { api, CATEGORIES } from './api';
+
+// "2026-12-01T18:30:00Z" -> "2026-12-01T20:30" (local time, for <input type="datetime-local">)
+const toLocalInput = (iso) => {
+  const d = new Date(iso);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+
+const emptyEvent = {
+  title: '', description: '', category: CATEGORIES[0], date: '', venue: '', imageUrl: null,
+  ticketTypes: [{ name: 'General', price: 0, quantity: 100 }],
+};
+
+// Used both to create (/events/new) and to edit (/events/:id/edit) an event.
+export default function EventForm() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [ev, setEv] = useState(id ? null : emptyEvent);
+  const [error, setError] = useState();
+
+  useEffect(() => {
+    if (id) api(`/events/${id}`).then((d) => setEv({ ...d.event, date: toLocalInput(d.event.date) }));
+  }, [id]);
+  if (!ev) return <p aria-busy="true">Loading…</p>;
+
+  const set = (e) => setEv({ ...ev, [e.target.name]: e.target.value });
+  const setType = (i, field, value) =>
+    setEv({ ...ev, ticketTypes: ev.ticketTypes.map((t, j) => (j === i ? { ...t, [field]: value } : t)) });
+
+  async function upload(e) {
+    const form = new FormData();
+    form.append('file', e.target.files[0]);
+    try {
+      setEv({ ...ev, imageUrl: (await api('/images', { method: 'POST', body: form })).url });
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    const body = { ...ev, date: new Date(ev.date).toISOString() };
+    try {
+      const saved = await api(id ? `/events/${id}` : '/events', { method: id ? 'PUT' : 'POST', body });
+      navigate(`/events/${saved.id}`);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <form onSubmit={save}>
+      <h2>{id ? 'Edit event' : 'New event'}</h2>
+      <label>Title <input name="title" value={ev.title} onChange={set} required /></label>
+      <label>Description <textarea name="description" value={ev.description} onChange={set} rows={4} /></label>
+      <div className="grid">
+        <label>Category
+          <select name="category" value={ev.category} onChange={set}>
+            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+        <label>Date and time <input type="datetime-local" name="date" value={ev.date} onChange={set} required /></label>
+      </div>
+      <label>Venue <input name="venue" value={ev.venue} onChange={set} required /></label>
+      <label>Image <input type="file" accept="image/*" onChange={upload} /></label>
+      {ev.imageUrl && <img className="cover" src={ev.imageUrl} alt="Event" />}
+
+      <h4>Ticket types</h4>
+      {ev.ticketTypes.map((t, i) => (
+        <div className="grid" key={t.id ?? i}>
+          <input placeholder="Name (e.g. VIP)" value={t.name} onChange={(e) => setType(i, 'name', e.target.value)} required />
+          <input type="number" min={0} step="0.01" placeholder="Price" value={t.price} onChange={(e) => setType(i, 'price', +e.target.value)} aria-label="Price" />
+          <input type="number" min={1} placeholder="Quantity" value={t.quantity} onChange={(e) => setType(i, 'quantity', +e.target.value)} aria-label="Quantity" />
+          <button type="button" className="secondary outline" onClick={() => setEv({ ...ev, ticketTypes: ev.ticketTypes.filter((_, j) => j !== i) })}>Remove</button>
+        </div>
+      ))}
+      <button type="button" className="secondary" onClick={() => setEv({ ...ev, ticketTypes: [...ev.ticketTypes, { name: '', price: 0, quantity: 50 }] })}>
+        + Add ticket type
+      </button>
+      <hr />
+      {error && <p className="error">{error}</p>}
+      <button type="submit">{id ? 'Save changes' : 'Create event'}</button>
+    </form>
+  );
+}

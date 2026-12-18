@@ -1,0 +1,36 @@
+services:
+  mongo:
+    image: mongo:8.0
+    volumes: [mongo-data:/data/db]
+
+  # Small local LLM for comment summaries (CPU only, no GPU drivers or API key).
+  # Downloads Qwen2.5-0.5B-Instruct (Q4_K_M, ~490 MB) from Hugging Face on first start.
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-b5350
+    command: -hf Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q4_K_M --host 0.0.0.0 --port 8080 -c 4096
+    environment:
+      LLAMA_CACHE: /models
+    volumes: [llm-models:/models]
+
+  api:
+    build: ./api
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      LLM_URL: http://llm:8080
+      JWT_KEY: change-me-to-a-long-random-secret-0123456789
+    ports: ["5080:8080"]
+    depends_on: [mongo]
+
+  attendee:
+    build: ./attendee
+    ports: ["3000:80"]
+    depends_on: [api]
+
+  organizer:
+    build: ./organizer
+    ports: ["3001:80"]
+    depends_on: [api]
+
+volumes:
+  mongo-data:
+  llm-models:
