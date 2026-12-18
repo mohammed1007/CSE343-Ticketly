@@ -1,0 +1,21 @@
+name: Ticketly checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: docker compose up --build --no-deps -d mongo api attendee organizer
+      - run: |
+          for port in 5080 3000 3001; do
+            curl -fsS --retry 20 --retry-delay 2 --retry-all-errors "http://localhost:$port/api/events"
+          done
+          node tests/integration.mjs
+      - if: failure()
+        run: docker compose logs api attendee organizer mongo

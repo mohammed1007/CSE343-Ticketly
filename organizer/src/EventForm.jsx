@@ -21,9 +21,12 @@ export default function EventForm() {
   const [ev, setEv] = useState(id ? null : emptyEvent);
   const [error, setError] = useState();
 
+  const [uploading, setUploading] = useState(false);
   useEffect(() => {
-    if (id) api(`/events/${id}`).then((d) => setEv({ ...d.event, date: toLocalInput(d.event.date) }));
+    if (id) api(`/events/${id}`).then((d) => setEv({ ...d.event, date: toLocalInput(d.event.date) })).catch(err => setError(err.message));
+    else setEv(emptyEvent);
   }, [id]);
+  if (!ev && error) return <p role="alert">{error}</p>;
   if (!ev) return <p aria-busy="true">Loading…</p>;
 
   const set = (e) => setEv({ ...ev, [e.target.name]: e.target.value });
@@ -31,13 +34,16 @@ export default function EventForm() {
     setEv({ ...ev, ticketTypes: ev.ticketTypes.map((t, j) => (j === i ? { ...t, [field]: value } : t)) });
 
   async function upload(e) {
+    if (!e.target.files.length) return;
+    setUploading(true);
     const form = new FormData();
     form.append('file', e.target.files[0]);
     try {
-      setEv({ ...ev, imageUrl: (await api('/images', { method: 'POST', body: form })).url });
+      const { url } = await api('/images', { method: 'POST', body: form });
+      setEv(current => ({ ...current, imageUrl: url }));
     } catch (err) {
       setError(err.message);
-    }
+    } finally { setUploading(false); }
   }
 
   async function save(e) {
@@ -65,7 +71,7 @@ export default function EventForm() {
         <label>Date and time <input type="datetime-local" name="date" value={ev.date} onChange={set} required /></label>
       </div>
       <label>Venue <input name="venue" value={ev.venue} onChange={set} required /></label>
-      <label>Image <input type="file" accept="image/*" onChange={upload} /></label>
+      <label>Image <input type="file" disabled={uploading} accept="image/png,image/jpeg,image/webp" onChange={upload} /></label>
       {ev.imageUrl && <img className="cover" src={ev.imageUrl} alt="Event" />}
 
       <h4>Ticket types</h4>
@@ -82,7 +88,7 @@ export default function EventForm() {
       </button>
       <hr />
       {error && <p className="error">{error}</p>}
-      <button type="submit">{id ? 'Save changes' : 'Create event'}</button>
+      <button disabled={uploading} type="submit">{id ? 'Save changes' : 'Create event'}</button>
     </form>
   );
 }

@@ -15,9 +15,9 @@ services:
   api:
     build: ./api
     environment:
-      MONGO_URL: mongodb://mongo:27017
-      LLM_URL: http://llm:8080
-      JWT_KEY: change-me-to-a-long-random-secret-0123456789
+      - MONGO_URL=mongodb://mongo:27017
+      - LLM_URL=http://llm:8080
+      - JWT_KEY
     ports: ["5080:8080"]
     depends_on: [mongo]
 

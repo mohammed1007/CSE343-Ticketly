@@ -25,7 +25,7 @@ api/                  .NET 10 minimal API
   BookingEndpoints.cs   book (capacity rule), my bookings, cancel booking
   FeedbackEndpoints.cs  comments, ratings, flags, AI summary
   CommentSummarizer.cs  calls the local model (OpenAI-compatible endpoint)
-attendee/, organizer/ Vite + React apps, styled with Pico CSS (5 lines of custom CSS)
+attendee/, organizer/ Vite + React apps, with responsive styles based on Pico CSS
   src/api.js            fetch wrapper + useApi hook (identical in both apps)
   src/AuthPage.jsx      login/register (identical in both apps)
 ```
@@ -60,3 +60,17 @@ docker compose up -d mongo llm
 cd api && LLM_URL=http://localhost:8081 dotnet run --urls http://localhost:5080   # LLM needs `ports: ["8081:8080"]` on the llm service
 cd attendee && npm install && npm run dev
 ```
+
+## Team 47 review
+
+- [MongoDB diagram and consistency notes](docs/schema.md)
+- [OpenAPI 3 reference](docs/openapi.json) for all 20 operations. Import into Postman or Swagger Editor. Use a bearer token from login for the matching role.
+- [Contribution record](docs/contributions.md) awaiting confirmation from the team.
+
+Set JWT_KEY in a private .env file to a random value of at least 32 bytes for persistent sessions. Without it the API generates a signing key on startup and restarting invalidates existing sessions.
+
+### Verification
+
+Run `node tests/integration.mjs` with Node 22 against a disposable local Compose instance. It creates test accounts, races 16 requests for one ticket, checks duplicate cancellation and QR redemption, edits a sold event and tests feedback and cancellation. Test data remains in MongoDB. The automated suite checks the empty summary response only.
+
+For a full walkthrough, register an organizer at port 3001 and an attendee at port 3000. Create a future event with two tiers and a JPEG, filter by category and date, then book and check the QR in My bookings. Use localhost or HTTPS for the camera, or paste the ticket code. A second scan must fail. Add two comments and request a summary after the model loads. Check the summary against both comments. Cancel the event and refresh My bookings to verify that the QR disappears. No-show reports require an active event that has started and an attendee with no scanned ticket.

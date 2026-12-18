@@ -15,6 +15,8 @@ public static class FeedbackEndpoints
         att.MapPost("/comments", async (string id, TextReq r, ClaimsPrincipal u, Db db) =>
         {
             if (string.IsNullOrWhiteSpace(r.Text)) return Err("Comment can't be empty");
+            if (r.Text.Length > 2000) return Err("Comments are limited to 2000 characters");
+            if (!await db.Events.Find(e => e.Id == id).AnyAsync()) return Results.NotFound();
             var comment = new Comment { EventId = id, UserName = u.Name(), Text = r.Text.Trim() };
             await db.Comments.InsertOneAsync(comment);
             return Results.Ok(comment);
@@ -45,6 +47,15 @@ public static class FeedbackEndpoints
                 : ev.OrganizerId == u.Id() && await db.HasBooking(ev.Id, r.TargetUserId));
             if (!allowed) return Err("You can't flag this user", 403);
             if (string.IsNullOrWhiteSpace(r.Reason)) return Err("A reason is required");
+
+            if (u.IsInRole("organizer"))
+            {
+                if (ev!.Cancelled || ev.Date > DateTime.UtcNow || r.Reason != "No-show")
+                    return Err("No-shows can only be reported after an active event starts");
+                if (await db.Bookings.Find(b => b.EventId == r.EventId && b.AttendeeId == r.TargetUserId &&
+                    !b.Cancelled && b.Tickets.Any(t => t.CheckedIn)).AnyAsync())
+                    return Err("This attendee has checked in");
+            }
 
             var flag = new Flag { Id = $"{u.Id()}:{r.TargetUserId}:{r.EventId}", TargetUserId = r.TargetUserId, EventId = r.EventId, Reason = r.Reason };
             await db.Flags.ReplaceOneAsync(x => x.Id == flag.Id, flag, new ReplaceOptions { IsUpsert = true });

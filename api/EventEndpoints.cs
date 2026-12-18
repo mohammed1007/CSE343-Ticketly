@@ -13,7 +13,7 @@ public static class EventEndpoints
         api.MapGet("/events", async (Db db, string? q, string? category, DateTimeOffset? from, DateTimeOffset? to) =>
         {
             var f = Builders<Event>.Filter;
-            var filter = f.Eq(e => e.Cancelled, false) & f.Gte(e => e.Date, from?.UtcDateTime ?? DateTime.UtcNow);
+            var filter = f.Eq(e => e.Cancelled, false) & f.Gte(e => e.Date, from is { } start && start.UtcDateTime > DateTime.UtcNow ? start.UtcDateTime : DateTime.UtcNow);
             if (to is not null) filter &= f.Lte(e => e.Date, to.Value.UtcDateTime);
             if (!string.IsNullOrWhiteSpace(category)) filter &= f.Eq(e => e.Category, category);
             if (!string.IsNullOrWhiteSpace(q))
@@ -42,7 +42,7 @@ public static class EventEndpoints
 
         org.MapPost("/images", async (IFormFile file, Db db) =>
         {
-            if (!file.ContentType.StartsWith("image/") || file.Length > 5_000_000) return Err("Please upload an image under 5 MB");
+            if (file.Length == 0 || file.ContentType is not ("image/jpeg" or "image/png" or "image/webp") || file.Length > 5_000_000) return Err("Please upload a JPEG, PNG or WebP up to 5 MB");
             using var stream = new MemoryStream();
             await file.CopyToAsync(stream);
             var img = new Image { ContentType = file.ContentType, Data = stream.ToArray() };
@@ -77,6 +77,7 @@ public static class EventEndpoints
             foreach (var t in r.TicketTypes)
             {
                 var old = ev.TicketTypes.FirstOrDefault(o => o.Id == t.Id);
+                if (t.Id != null && old is null) return Err("Ticket types changed. Reload the event.", 409);
                 var sold = old is null ? 0 : old.Quantity - old.Remaining;
                 if (t.Quantity < sold) return Err($"{t.Name}: {sold} tickets are already sold");
                 types.Add(new TicketType { Id = old?.Id ?? Db.NewId(), Name = t.Name.Trim(), Price = t.Price, Quantity = t.Quantity, Remaining = t.Quantity - sold });
@@ -116,9 +117,12 @@ public static class EventEndpoints
         org.MapPost("/events/{id}/checkin", async (string id, CodeReq r, ClaimsPrincipal u, Db db) =>
         {
             if (!await db.OwnsEvent(id, u.Id())) return Results.NotFound();
+            if (!await db.Events.Find(e => e.Id == id && !e.Cancelled).AnyAsync())
+                return Err("This event was cancelled", 409);
+            if (string.IsNullOrWhiteSpace(r.Code)) return Err("Enter a ticket code");
             var code = r.Code.Trim();
             var booking = await db.Bookings.FindOneAndUpdateAsync(
-                b => b.EventId == id && !b.Cancelled && b.Tickets.Any(t => t.Code == code && !t.CheckedIn),
+                b => b.EventId == id && !b.Cancelled && !b.EventCancelled && b.Tickets.Any(t => t.Code == code && !t.CheckedIn),
                 Builders<Booking>.Update.Set("Tickets.$.CheckedIn", true));
             if (booking is not null) return Results.Ok(new { booking.AttendeeName, booking.TicketTypeName });
 
@@ -131,16 +135,21 @@ public static class EventEndpoints
     {
         if (string.IsNullOrWhiteSpace(r.Title) || string.IsNullOrWhiteSpace(r.Venue) || string.IsNullOrWhiteSpace(r.Category))
             return "Title, category and venue are required";
-        if (r.TicketTypes.Count == 0) return "Add at least one ticket type";
-        if (r.TicketTypes.Any(t => string.IsNullOrWhiteSpace(t.Name) || t.Price < 0 || t.Quantity < 1))
+        if (r.Date.ToUniversalTime() <= DateTime.UtcNow) return Err("Choose a future date");
+        if (r.TicketTypes is null || r.TicketTypes.Count == 0) return "Add at least one ticket type";
+        if (r.TicketTypes.Any(t => t is null || string.IsNullOrWhiteSpace(t.Name) || t.Price < 0 || t.Quantity < 1))
             return "Every ticket type needs a name, a price of 0 or more and a quantity of at least 1";
+        var ids = r.TicketTypes.Where(t => t.Id != null).Select(t => t.Id).ToList();
+        if (ids.Distinct().Count() != ids.Count) return "Duplicate ticket type ID";
+        if (r.TicketTypes.Any(t => t.Price > 100000000 || decimal.Round(t.Price, 2) != t.Price))
+            return "Prices must be at most 100000000 with up to two decimal places";
         return null;
     }
 
     static void Apply(Event ev, EventReq r)
     {
         ev.Title = r.Title.Trim();
-        ev.Description = r.Description.Trim();
+        ev.Description = r.Description?.Trim() ?? "";
         ev.Category = r.Category;
         ev.Date = r.Date.ToUniversalTime();
         ev.Venue = r.Venue.Trim();

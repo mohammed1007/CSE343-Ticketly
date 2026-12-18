@@ -16,7 +16,12 @@ var mongo = new MongoClient(config["MONGO_URL"] ?? "mongodb://localhost:27017");
 builder.Services.AddSingleton(new Db(mongo.GetDatabase("ticketing")));
 builder.Services.AddSingleton<CommentSummarizer>();
 
-Tokens.Key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["JWT_KEY"] ?? "dev-only-secret-change-me-0123456789abcdef"));
+var signingKey = config["JWT_KEY"];
+if (signingKey != null && Encoding.UTF8.GetByteCount(signingKey) < 32)
+    throw new InvalidOperationException("JWT_KEY must contain at least 32 bytes");
+Tokens.Key = new SymmetricSecurityKey(signingKey == null
+    ? System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)
+    : Encoding.UTF8.GetBytes(signingKey));
 builder.Services.AddAuthentication().AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;

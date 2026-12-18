@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useRef, useCallback, useEffect, useState } from 'react';
 
 // The logged-in user and their JWT, kept in localStorage.
 export const session = {
@@ -27,10 +27,22 @@ export async function api(path, { method = 'GET', body } = {}) {
 
 // Loads `path` and re-loads whenever it changes. Returns [data, reload].
 export function useApi(path) {
-  const [data, setData] = useState();
-  const reload = useCallback(() => api(path).then(setData), [path]);
-  useEffect(() => { reload(); }, [reload]);
-  return [data, reload];
+  const [state, setState] = useState({});
+  const request = useRef(0);
+  const reload = useCallback(async () => {
+    const id = ++request.current;
+    try {
+      const data = await api(path);
+      if (id === request.current) setState({ path, data });
+    } catch (error) {
+      if (id === request.current) setState({ path, error: error.message });
+    }
+  }, [path]);
+  useEffect(() => {
+    reload();
+    return () => { request.current++; };
+  }, [reload]);
+  return state.path === path ? [state.data, reload, state.error] : [undefined, reload];
 }
 
 export const CATEGORIES = ['Music', 'Tech', 'Sports', 'Arts', 'Food', 'Business', 'Other'];

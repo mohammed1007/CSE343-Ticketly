@@ -7,12 +7,19 @@ public class CommentSummarizer(IConfiguration config)
 
     public async Task<string> Summarize(IEnumerable<string> comments)
     {
+        // Reserve context for the instructions and generated response, even for multilingual text.
+        var reviews = new System.Text.StringBuilder();
+        foreach (var comment in comments)
+        {
+            if (System.Text.Encoding.UTF8.GetByteCount(reviews.ToString()) >= 2400) break;
+            reviews.AppendLine(comment.Length > 200 ? comment[..200] : comment);
+        }
         var request = new
         {
             messages = new[]
             {
                 new { role = "system", content = "You summarize event reviews. Write 2-3 sentences: the overall sentiment, then the main positives, then the main complaints." },
-                new { role = "user", content = "Reviews:\n" + string.Join("\n", comments.Select((c, i) => $"{i + 1}. {c}")) },
+                new { role = "user", content = "Reviews:\n" + reviews.ToString() },
             },
             temperature = 0.2,
             max_tokens = 200,
@@ -21,7 +28,7 @@ public class CommentSummarizer(IConfiguration config)
         try
         {
             var url = (config["LLM_URL"] ?? "http://localhost:8081") + "/v1/chat/completions";
-            var response = await Http.PostAsJsonAsync(url, request);
+            using var response = await Http.PostAsJsonAsync(url, request);
             response.EnsureSuccessStatusCode();
             var body = await response.Content.ReadFromJsonAsync<ChatResponse>();
             return body!.Choices[0].Message.Content.Trim();

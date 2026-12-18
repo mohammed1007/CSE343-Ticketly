@@ -1,0 +1,872 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Ticketly",
+    "version": "1.0.0",
+    "description": "Register or log in for the matching role. Authorize with the returned token. Dates use ISO 8601 UTC. IDs are strings."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5080/api"
+    }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Create account and return token and user",
+        "parameters": [],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Register"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Create account and return token and user"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Return seven-day token and user",
+        "parameters": [],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return seven-day token and user"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "List upcoming active events sorted by start",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "List upcoming active events sorted by start"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "Create event and return it with generated ticket type IDs",
+        "parameters": [],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Create event and return it with generated ticket type IDs"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events/{id}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Return event, rating, ratingCount and organizerFlags",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Return event, rating, ratingCount and organizerFlags"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "Replace event retaining existing tier IDs and sold quantities",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Replace event retaining existing tier IDs and sold quantities"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/images/{id}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Return image bytes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Return image bytes"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/images": {
+      "post": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "Upload JPEG, PNG or WebP up to 5 MB and return url",
+        "parameters": [],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Upload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upload JPEG, PNG or WebP up to 5 MB and return url"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events/mine": {
+      "get": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "List owned events including cancellations",
+        "parameters": [],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List owned events including cancellations"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "Cancel an event and invalidate bookings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success without body"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events/{id}/bookings": {
+      "get": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "List booking and attendeeFlags pairs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List booking and attendeeFlags pairs"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events/{id}/checkin": {
+      "post": {
+        "tags": [
+          "Organizer"
+        ],
+        "summary": "Redeem ticket once and return attendeeName and ticketTypeName",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Redeem ticket once and return attendeeName and ticketTypeName"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/bookings": {
+      "post": {
+        "tags": [
+          "Attendee"
+        ],
+        "summary": "Reserve tickets and return booking with QR codes in tickets[].code",
+        "parameters": [],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Book"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reserve tickets and return booking with QR codes in tickets[].code"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/bookings/mine": {
+      "get": {
+        "tags": [
+          "Attendee"
+        ],
+        "summary": "List own bookings with current event status",
+        "parameters": [],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List own bookings with current event status"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/bookings/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Attendee"
+        ],
+        "summary": "Return unused tickets before start",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success without body"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events/{id}/comments": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "List comments newest first",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "List comments newest first"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Attendee"
+        ],
+        "summary": "Add and return comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Comment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Add and return comment"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events/{id}/rating": {
+      "put": {
+        "tags": [
+          "Attendee"
+        ],
+        "summary": "Set or replace stars with a booking",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rating"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success without body"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/events/{id}/summary": {
+      "get": {
+        "tags": [
+          "Attendee"
+        ],
+        "summary": "Return summary of recent comments or availability message",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Return summary of recent comments or availability message"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    },
+    "/flags": {
+      "post": {
+        "tags": [
+          "Authenticated"
+        ],
+        "summary": "Report organizer or file No-show after start for absent attendee",
+        "parameters": [],
+        "security": [
+          {
+            "jwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Flag"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Success without body"
+          },
+          "default": {
+            "description": "400 invalid input, 401 missing/expired token, 403 forbidden, 404 missing resource, 409 capacity or state conflict"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "jwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Login": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "role"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6
+          },
+          "role": {
+            "enum": [
+              "attendee",
+              "organizer"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "Register": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "role",
+          "name"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6
+          },
+          "role": {
+            "enum": [
+              "attendee",
+              "organizer"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Tier": {
+        "type": "object",
+        "required": [
+          "name",
+          "price",
+          "quantity"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "Event": {
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "category",
+          "date",
+          "venue",
+          "ticketTypes"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "ticketTypes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Tier"
+            }
+          }
+        }
+      },
+      "Book": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "ticketTypeId",
+          "quantity"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "ticketTypeId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        }
+      },
+      "Scan": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "Comment": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "Rating": {
+        "type": "object",
+        "required": [
+          "stars"
+        ],
+        "properties": {
+          "stars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          }
+        }
+      },
+      "Flag": {
+        "type": "object",
+        "required": [
+          "targetUserId",
+          "eventId",
+          "reason"
+        ],
+        "properties": {
+          "targetUserId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "Upload": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          }
+        }
+      }
+    }
+  }
+}

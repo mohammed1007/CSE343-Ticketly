@@ -4,7 +4,8 @@ import { api, formatDate, money, useApi } from './api';
 
 export default function EventPage() {
   const { id } = useParams();
-  const [data, reload] = useApi(`/events/${id}`);
+  const [data, reload, failure] = useApi(`/events/${id}`);
+  if (failure) return <p role="alert">{failure} <button onClick={reload}>Retry</button></p>;
   if (!data) return <p aria-busy="true">Loading…</p>;
   const ev = data.event;
 
@@ -13,18 +14,18 @@ export default function EventPage() {
       {ev.imageUrl && <img className="cover" src={ev.imageUrl} alt="" />}
       <hgroup>
         <h2>{ev.title}</h2>
-        <p>{formatDate(ev.date)} · {ev.venue} · {ev.category}</p>
+        <p>{formatDate(ev.date)} • {ev.venue} • {ev.category}</p>
       </hgroup>
       {ev.cancelled && <p className="error"><strong>This event was cancelled by the organizer.</strong></p>}
       <p>{ev.description}</p>
       <p>
         <small>
-          Organized by {ev.organizerName} ({data.organizerFlags} flags) ·{' '}
+          Organized by {ev.organizerName} ({data.organizerFlags} flags) •{' '}
           {data.rating ? `★ ${data.rating.toFixed(1)} from ${data.ratingCount} ratings` : 'No ratings yet'}
         </small>
       </p>
 
-      {!ev.cancelled && <BookTickets ev={ev} />}
+      {!ev.cancelled && Date.parse(ev.date) > Date.now() && <BookTickets key={id} ev={ev} />}
       <div className="grid">
         <RateEvent id={id} onRated={reload} />
         <FlagOrganizer ev={ev} />
@@ -36,17 +37,22 @@ export default function EventPage() {
 
 function BookTickets({ ev }) {
   const navigate = useNavigate();
-  const [typeId, setTypeId] = useState(ev.ticketTypes[0]?.id);
+  const [typeId, setTypeId] = useState(ev.ticketTypes.find(t => t.remaining)?.id);
   const [quantity, setQuantity] = useState(1);
   const [checkout, setCheckout] = useState(false);
   const [error, setError] = useState();
   const type = ev.ticketTypes.find((t) => t.id === typeId);
 
+  const [pending, setPending] = useState(false);
+  const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= Math.min(10, type?.remaining ?? 0);
   async function pay() {
+    if (pending || !valid) return;
+    setPending(true);
     try {
       await api('/bookings', { method: 'POST', body: { eventId: ev.id, ticketTypeId: typeId, quantity } });
       navigate('/bookings');
     } catch (err) {
+      setPending(false);
       setError(err.message);
       setCheckout(false);
     }
@@ -62,8 +68,8 @@ function BookTickets({ ev }) {
         </label>
       ))}
       <div role="group">
-        <input type="number" min={1} max={10} value={quantity} onChange={(e) => setQuantity(+e.target.value)} aria-label="Quantity" />
-        <button onClick={() => setCheckout(true)} disabled={!type || type.remaining === 0}>Book</button>
+        <input type="number" min={1} max={Math.min(10, type?.remaining ?? 0)} value={quantity} onChange={(e) => setQuantity(+e.target.value)} aria-label="Quantity" />
+        <button onClick={() => setCheckout(true)} disabled={!valid}>Book</button>
       </div>
       {error && <p className="error">{error}</p>}
 
@@ -75,8 +81,8 @@ function BookTickets({ ev }) {
           <p>Total: <strong>{money((type?.price ?? 0) * quantity)}</strong></p>
           <small>This is a simulated payment. No card is charged.</small>
           <footer>
-            <button className="secondary" onClick={() => setCheckout(false)}>Back</button>
-            <button onClick={pay}>Pay</button>
+            <button className="secondary" disabled={pending} onClick={() => setCheckout(false)}>Back</button>
+            <button disabled={pending || !valid} onClick={pay}>Pay</button>
           </footer>
         </article>
       </dialog>
@@ -134,32 +140,36 @@ function FlagOrganizer({ ev }) {
 }
 
 function Comments({ id }) {
-  const [comments, reload] = useApi(`/events/${id}/comments`);
+  const [comments, reload, failure] = useApi(`/events/${id}/comments`);
   const [text, setText] = useState('');
   const [summary, setSummary] = useState();
   const [summarizing, setSummarizing] = useState(false);
 
   async function post(e) {
     e.preventDefault();
-    await api(`/events/${id}/comments`, { method: 'POST', body: { text } });
+    try {
+      await api(`/events/${id}/comments`, { method: 'POST', body: { text } });
+      setSummary('');
+    } catch (err) { setSummary(err.message); return; }
     setText('');
     reload();
   }
 
   async function summarize() {
     setSummarizing(true);
-    setSummary((await api(`/events/${id}/summary`)).summary);
-    setSummarizing(false);
+    try { setSummary((await api(`/events/${id}/summary`)).summary); }
+    catch (err) { setSummary(err.message); }
+    finally { setSummarizing(false); }
   }
 
   return (
     <section>
-      <h3>Comments</h3>
+      <h3>Comments</h3>{failure && <p role="alert">{failure}</p>}
       <button className="outline" onClick={summarize} aria-busy={summarizing} disabled={summarizing}>✨ Summarize comments with AI</button>
       {summary && <blockquote>{summary}</blockquote>}
 
       <form onSubmit={post}>
-        <textarea placeholder="Share your thoughts…" value={text} onChange={(e) => setText(e.target.value)} required />
+        <textarea maxLength={2000} placeholder="Share your thoughts…" value={text} onChange={(e) => setText(e.target.value)} required />
         <button>Post comment</button>
       </form>
       {comments?.map((c) => (

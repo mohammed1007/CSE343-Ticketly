@@ -30,7 +30,7 @@ public static class AuthEndpoints
         api.MapPost("/auth/register", async (RegisterReq r, Db db) =>
         {
             if (r.Role is not ("organizer" or "attendee")) return Err("Invalid role");
-            if (string.IsNullOrWhiteSpace(r.Name) || !r.Email.Contains('@') || r.Password.Length < 6)
+            if (string.IsNullOrWhiteSpace(r.Name) || string.IsNullOrWhiteSpace(r.Email) || !r.Email.Contains('@') || r.Password is null || r.Password.Length < 6)
                 return Err("Name, a valid email and a password of at least 6 characters are required");
 
             var user = new User { Name = r.Name.Trim(), Email = r.Email.Trim().ToLowerInvariant(), Role = r.Role };
@@ -45,6 +45,7 @@ public static class AuthEndpoints
 
         api.MapPost("/auth/login", async (LoginReq r, Db db) =>
         {
+            if (string.IsNullOrWhiteSpace(r.Email) || string.IsNullOrEmpty(r.Password)) return Err("Enter email and password");
             var email = r.Email.Trim().ToLowerInvariant();
             var user = await db.Users.Find(u => u.Email == email && u.Role == r.Role).FirstOrDefaultAsync();
             if (user is null || Hasher.VerifyHashedPassword(user, user.PasswordHash, r.Password) == PasswordVerificationResult.Failed)
