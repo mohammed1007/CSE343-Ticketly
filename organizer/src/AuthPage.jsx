@@ -20,15 +20,20 @@ export default function AuthPage({ role, title, onLogin }) {
 
   return (
     <main className="container narrow">
+      <aside className="marquee">
+        <strong>Ticketly</strong>
+        <div><h1>Run the show.</h1><p>Manage events, track sales and check in guests.</p></div>
+        <span aria-hidden="true" className="pass-art">BACKSTAGE</span>
+      </aside>
       <article>
         <hgroup>
-          <h2>{title}</h2>
+          <h2>Organizer portal</h2>
           <p>{isLogin ? 'Log in to continue' : 'Create your account'}</p>
         </hgroup>
         <form onSubmit={submit}>
-          {!isLogin && <input name="name" placeholder="Full name" required />}
-          <input name="email" type="email" placeholder="Email" required />
-          <input name="password" type="password" placeholder="Password" minLength={6} required />
+          {!isLogin && <label>Full name<input name="name" placeholder="Full name" required /></label>}
+          <label>Email address<input name="email" type="email" placeholder="Email" required /></label>
+          <label>Password<input name="password" type="password" placeholder="Password" minLength={6} required /></label>
           {error && <p className="error">{error}</p>}
           <button type="submit">{isLogin ? 'Log in' : 'Create account'}</button>
         </form>

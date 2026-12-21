@@ -9,9 +9,11 @@ const toLocalInput = (iso) => {
   return d.toISOString().slice(0, 16);
 };
 
+const blankType = () => ({ name: '', price: '', quantity: '' });
+
 const emptyEvent = {
   title: '', description: '', category: CATEGORIES[0], date: '', venue: '', imageUrl: null,
-  ticketTypes: [{ name: 'General', price: 0, quantity: 100 }],
+  ticketTypes: [blankType()],
 };
 
 // Used both to create (/events/new) and to edit (/events/:id/edit) an event.
@@ -48,7 +50,10 @@ export default function EventForm() {
 
   async function save(e) {
     e.preventDefault();
-    const body = { ...ev, date: new Date(ev.date).toISOString() };
+    const ticketTypes = ev.ticketTypes.map(t => ({
+      ...t, name: t.name.trim(), price: Number(t.price), quantity: Number(t.quantity),
+    }));
+    const body = { ...ev, ticketTypes, date: new Date(ev.date).toISOString() };
     try {
       const saved = await api(id ? `/events/${id}` : '/events', { method: id ? 'PUT' : 'POST', body });
       navigate(`/events/${saved.id}`);
@@ -76,14 +81,31 @@ export default function EventForm() {
 
       <h4>Ticket types</h4>
       {ev.ticketTypes.map((t, i) => (
-        <div className="grid" key={t.id ?? i}>
-          <input placeholder="Name (e.g. VIP)" value={t.name} onChange={(e) => setType(i, 'name', e.target.value)} required />
-          <input type="number" min={0} step="0.01" placeholder="Price" value={t.price} onChange={(e) => setType(i, 'price', +e.target.value)} aria-label="Price" />
-          <input type="number" min={1} placeholder="Quantity" value={t.quantity} onChange={(e) => setType(i, 'quantity', +e.target.value)} aria-label="Quantity" />
-          <button type="button" className="secondary outline" onClick={() => setEv({ ...ev, ticketTypes: ev.ticketTypes.filter((_, j) => j !== i) })}>Remove</button>
-        </div>
+        <fieldset key={t.id ?? i}>
+          <legend>Ticket type {i + 1}</legend>
+          <div className="grid ticket-fields">
+            <label>Ticket name
+              <input placeholder="Regular or VIP" value={t.name} pattern=".*[^ ].*" required
+                onChange={e => setType(i, 'name', e.target.value)} />
+            </label>
+            <label>Price per ticket ($)
+              <input type="number" inputMode="decimal" min="0" step="0.01" required
+                placeholder="e.g. 250" value={t.price} onChange={e => setType(i, 'price', e.target.value)} />
+              <small>Enter 0 for free tickets.</small>
+            </label>
+            <label>Ticket quantity
+              <input type="number" inputMode="numeric" min="1" max="2147483647" step="1" required
+                placeholder="e.g. 100" value={t.quantity} onChange={e => setType(i, 'quantity', e.target.value)} />
+              <small>Total capacity, including tickets sold.</small>
+            </label>
+          </div>
+          {ev.ticketTypes.length > 1 && (
+            <button type="button" className="secondary outline" aria-label={'Remove ticket type ' + (i + 1)}
+              onClick={() => setEv({ ...ev, ticketTypes: ev.ticketTypes.filter((_, j) => j !== i) })}>Remove</button>
+          )}
+        </fieldset>
       ))}
-      <button type="button" className="secondary" onClick={() => setEv({ ...ev, ticketTypes: [...ev.ticketTypes, { name: '', price: 0, quantity: 50 }] })}>
+      <button type="button" className="secondary" onClick={() => setEv({ ...ev, ticketTypes: [...ev.ticketTypes, blankType()] })}>
         + Add ticket type
       </button>
       <hr />

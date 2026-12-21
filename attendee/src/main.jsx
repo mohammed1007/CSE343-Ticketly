@@ -16,7 +16,7 @@ function App() {
   return (
     <BrowserRouter>
       <nav className="container">
-        <ul><li><strong>🎟 Ticketly</strong></li></ul>
+        <ul><li><strong>Ticketly</strong></li></ul>
         <ul>
           <li><Link to="/">Events</Link></li>
           <li><Link to="/bookings">My bookings</Link></li>
